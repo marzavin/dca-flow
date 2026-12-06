@@ -1,12 +1,11 @@
 ﻿using DCAFlow.Core.Common;
 using DCAFlow.Core.ExchangeRates;
 using DCAFlow.Core.Helpers;
-using DCAFlow.Core.Metrics.Enums;
 using DCAFlow.Core.Metrics.Models;
 using DCAFlow.Core.Transactions.Enums;
-using DCAFlow.Data.Entities;
 using DCAFlow.Data.Filters;
 using DCAFlow.Data.Repositories;
+using SideEffect.Extensions;
 
 namespace DCAFlow.Core.Metrics;
 
@@ -22,131 +21,106 @@ public sealed class MetricService
         _exchangeRateStorage = exchangeRateStorage ?? throw new ArgumentNullException(nameof(exchangeRateStorage));
     }
 
-    public async Task<List<MetricViewModel>> GetMetricsAsync(string tag, CancellationToken cancellationToken = default)
+    public async Task<List<MetricsStateModel>> GetTimelineAsync(string tag, CancellationToken cancellationToken = default)
     {
         var filter = new TransactionFilter { TagEq = TagHelper.NormalizeTag(tag) };
         var transactions = await _transactionRepository.SearchAsync(filter, cancellationToken);
-        if (transactions is null || transactions.Count == 0)
+        if (transactions.IsEmpty())
         {
-            return BuildEmptyMetrics();
+            return [];
         }
 
         var tickers = transactions.Select(x => x.Ticker).Distinct().ToList();
-        var minTransactionTimestamp = transactions.Min(x => x.Timestamp);
+        var amountByTickers = tickers.ToDictionary(x => x, x => 0D);
+        var minTransactionTimestamp = transactions.Min(x => x.Timestamp).ToUniversalTime();
 
         await _exchangeRateStorage.InitializeAsync(minTransactionTimestamp, tickers, cancellationToken);
 
-        var latestMetricValues = await GetMetricsOnDateAsync(transactions, null, cancellationToken);
-        var result = ConvertToMetrics(latestMetricValues);
+        var date = DateOnly.FromDateTime(minTransactionTimestamp);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        for (var i = 1; i <= MetricSettings.TrendPointsNumber; i++)
+        var result = new List<MetricsStateModel>
         {
-            var ts = today.AddDays(-i);
-            var metricValues = await GetMetricsOnDateAsync(transactions, ts, cancellationToken);
-
-            AddValuesOnDate(result, ts, metricValues);
-        }
-
-        return [.. result.OrderBy(x => x.Type)];
-    }
-
-    private async Task<Dictionary<MetricType, double?>> GetMetricsOnDateAsync(
-        List<TransactionEntity> transactions,
-        DateOnly? timestamp = null,
-        CancellationToken cancellationToken = default)
-    {
-        var utcNow = DateTime.UtcNow;
-
-        var transactionsToAnalyze = timestamp is null
-            ? transactions.Where(x => x.Timestamp <= utcNow).ToList()
-            : transactions.Where(x => DateOnly.FromDateTime(x.Timestamp) <= timestamp.Value).ToList();
-
-        var totalInvestments = transactionsToAnalyze.Sum(x => GetInvestmentValue((TransactionType)x.Type, x.Cost));
-
-        var totalHoldings = 0D;
-        var transactionsByTickers = transactionsToAnalyze.GroupBy(x => x.Ticker).ToDictionary(x => x.Key, x => x.ToList());
-        foreach (var tickerTransactions in transactionsByTickers)
-        {
-            var rate = timestamp is null
-                ? await _exchangeRateStorage.GetLatestExchangeRateAsync(tickerTransactions.Key, cancellationToken)
-                : await _exchangeRateStorage.GetExchangeRateOnDateAsync(tickerTransactions.Key, timestamp.Value, cancellationToken);
-
-            var amount = tickerTransactions.Value.Sum(x => GetHoldingsValue((TransactionType)x.Type, x.Amount));
-
-            totalHoldings += (rate * amount);
-        }
-
-        var profitAndLoss = totalHoldings - totalInvestments;
-        var returnOfInvestments = CalculateTotalReturn(totalInvestments, totalHoldings);
-
-        var annualizedReturnTimestamp = timestamp is null ? utcNow : timestamp.Value.AddDays(1).ToDateTime(new TimeOnly(), DateTimeKind.Utc);
-        var annualizedReturn = CalculateAnnualizedReturn(transactions, annualizedReturnTimestamp, totalHoldings);
-
-        return new Dictionary<MetricType, double?>
-        {
-            { MetricType.TotalInvestmens, totalInvestments },
-            { MetricType.TotalHoldings, totalHoldings },
-            { MetricType.ReturnOfInvestments, returnOfInvestments },
-            { MetricType.ProfitAndLoss, profitAndLoss },
-            { MetricType.AnnualizedReturn, annualizedReturn }
+            new()
+            {
+                Timestamp = date.AddDays(-1).ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc),
+                TotalInvestments = 0D,
+                TotalHoldings = 0D,
+                ProfitAndLoss = 0D,
+                ReturnOfInvestments = 0D,
+                AnnualizedReturn = null
+            }
         };
-    }
+        var cashFlowRecords = new List<KeyValueModel<DateTime, double>>();
 
-    public static double? CalculateAnnualizedReturn(List<TransactionEntity> transactions, DateTime timestamp, double totalHoldings)
-    {
-        if (transactions.Count == 0)
+        var utcNow = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(utcNow);
+        while (date <= today)
         {
-            return null;
+            var dateWithMaxTime = date == today ? utcNow : date.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+            var annualizedReturnTimestamp = date == today ? utcNow : date.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+            var lastState = result[^1];
+            var state = new MetricsStateModel { Timestamp = dateWithMaxTime, TotalInvestments = lastState.TotalInvestments, TotalHoldings = 0D };
+
+            var transactionsToday = transactions.Where(x => DateOnly.FromDateTime(x.Timestamp) == date).OrderBy(x => x.Timestamp).ToList();
+            foreach (var transaction in transactionsToday)
+            {
+                if (transaction.Type == (int)TransactionType.Buy || transaction.Type == (int)TransactionType.Sell)
+                {
+                    cashFlowRecords.Add(new KeyValueModel<DateTime, double>
+                    {
+                        Key = transaction.Timestamp,
+                        Value = -GetImpactOnCost((TransactionType)transaction.Type, transaction.Cost)
+                    });
+                }
+
+                state.TotalInvestments += GetImpactOnCost((TransactionType)transaction.Type, transaction.Cost);
+            }
+
+            var transactionsByTickers = transactionsToday.GroupBy(x => x.Ticker).ToDictionary(x => x.Key, x => x.ToList());
+            foreach (var ticker in tickers)
+            {
+                if (transactionsByTickers.TryGetValue(ticker, out List<Data.Entities.TransactionEntity> tickerTransactions))
+                {
+                    amountByTickers[ticker] += tickerTransactions
+                        .OrderBy(x => x.Timestamp)
+                        .Sum(x => GetImpactOnAmount((TransactionType)x.Type, x.Amount));
+                }
+
+                if (amountByTickers[ticker] > 0D)
+                {
+                    var price = date == today
+                        ? await _exchangeRateStorage.GetLatestExchangeRateAsync(ticker, cancellationToken)
+                        : await _exchangeRateStorage.GetExchangeRateOnDateAsync(ticker, date, cancellationToken);
+
+                    state.TotalHoldings += amountByTickers[ticker] * price;
+                }
+            }
+
+            state.ProfitAndLoss = state.TotalHoldings - state.TotalInvestments;
+            state.ReturnOfInvestments = CalculateTotalReturn(state.TotalInvestments, state.TotalHoldings);
+            state.AnnualizedReturn = CalculateAnnualizedReturn(cashFlowRecords, annualizedReturnTimestamp, state.TotalHoldings)
+                ?? lastState.AnnualizedReturn;
+
+            result.Add(state);
+
+            date = date.AddDays(1);
         }
 
-        var cashFlows = GetCashFlowRecords(transactions, timestamp, totalHoldings);
+        return result;
+    }
+
+    public static double? CalculateAnnualizedReturn(List<KeyValueModel<DateTime, double>> records, DateTime timestamp, double totalHoldings)
+    {
+        var cashFlowRecords = new List<KeyValueModel<DateTime, double>>(records) { new() { Key = timestamp, Value = totalHoldings } };
 
         try
         {
-            return AnnualizedReturnCalculator.CalculateAnnualizedReturn(cashFlows);
+            return AnnualizedReturnCalculator.CalculateAnnualizedReturn(cashFlowRecords);
         }
         catch
         {
             return null;
-        }
-    }
-
-    public static List<CashFlowModel> GetCashFlowRecords(List<TransactionEntity> transactions, DateTime timestamp, double totalHoldings)
-    {
-        var cashFlows = transactions
-            .Where(x => (x.Type == (int)TransactionType.Buy || x.Type == (int)TransactionType.Sell) && timestamp > x.Timestamp)
-            .Select(x => new CashFlowModel
-            {
-                Timestamp = x.Timestamp,
-                Value = x.Type == (int)TransactionType.Buy ? -x.Cost : x.Cost
-            })
-            .ToList();
-
-        cashFlows.Add(new CashFlowModel { Timestamp = timestamp, Value = totalHoldings });
-
-        return cashFlows;
-    }
-
-    private static List<MetricViewModel> BuildEmptyMetrics()
-    {
-        return Enum.GetValues<MetricType>().Select(x => new MetricViewModel { Type = x, Value = null, Trend = [] }).ToList();
-    }
-
-    private static List<MetricViewModel> ConvertToMetrics(Dictionary<MetricType, double?> metricValues)
-    {
-        return [.. metricValues.Select(x => new MetricViewModel { Type = x.Key, Value = x.Value, Trend = [] })];
-    }
-
-    private static void AddValuesOnDate(List<MetricViewModel> metrics, DateOnly ts, Dictionary<MetricType, double?> metricValues)
-    {
-        foreach (var metric in metrics)
-        {
-            metric.Trend.Add(new KeyValueModel<DateOnly, double?>
-            {
-                Key = ts,
-                Value = metricValues.TryGetValue(metric.Type, out var metricValue) ? metricValue : null
-            });
         }
     }
 
@@ -160,7 +134,7 @@ public sealed class MetricService
         return (totalHoldings - totalInvestments) / totalInvestments;
     }
 
-    private static double GetInvestmentValue(TransactionType type, double value)
+    private static double GetImpactOnCost(TransactionType type, double value)
     {
         return type switch
         {
@@ -171,7 +145,7 @@ public sealed class MetricService
         };
     }
 
-    private static double GetHoldingsValue(TransactionType type, double value)
+    private static double GetImpactOnAmount(TransactionType type, double value)
     {
         return type switch
         {

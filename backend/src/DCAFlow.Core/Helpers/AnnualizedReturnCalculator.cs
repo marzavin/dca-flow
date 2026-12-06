@@ -4,7 +4,11 @@ namespace DCAFlow.Core.Helpers;
 
 internal static class AnnualizedReturnCalculator
 {
-    public static double CalculateAnnualizedReturn(List<CashFlowModel> transactions, double guess = 0.1, double tolerance = 0.000001, int maxIterations = 100)
+    public static double CalculateAnnualizedReturn(
+        List<KeyValueModel<DateTime, double>> transactions, 
+        double guess = 0.1, 
+        double tolerance = 0.000001, 
+        int maxIterations = 100)
     {
         if (transactions == null || transactions.Count < 2)
         {
@@ -19,7 +23,7 @@ internal static class AnnualizedReturnCalculator
             throw new ApplicationException("Transactions must contain both positive and negative values.");
         }
 
-        var firstDate = transactions.Min(transaction => transaction.Timestamp);
+        var firstDate = transactions.Min(transaction => transaction.Key);
 
         var x0 = guess;
 
@@ -30,7 +34,7 @@ internal static class AnnualizedReturnCalculator
 
             foreach (var transaction in transactions)
             {
-                var days = (transaction.Timestamp - firstDate).TotalDays;
+                var days = (transaction.Key - firstDate).TotalDays;
                 var years = days / 365.25;
 
                 var amount = (double)transaction.Value;

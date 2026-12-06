@@ -16,9 +16,9 @@ public class MetricController : ControllerBase
 
     [HttpGet]
     [HttpGet("{tag}")]
-    public async Task<IActionResult> GetMetricsAsync([FromRoute] string tag = null, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> GetTimelineAsync([FromRoute] string tag = null, CancellationToken cancellationToken = default)
     {
-        var metrics = await _metricService.GetMetricsAsync(tag, cancellationToken);
+        var metrics = await _metricService.GetTimelineAsync(tag, cancellationToken);
         return Ok(metrics);
     }
 }
