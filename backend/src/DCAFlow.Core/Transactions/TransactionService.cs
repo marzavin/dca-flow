@@ -13,12 +13,9 @@ public sealed class TransactionService
 {
     private readonly TransactionRepository _transactionRepository;
 
-    private readonly ExchangeRateStorage _exchangeRateStorage;
-
-    public TransactionService(TransactionRepository transactionRepository, ExchangeRateStorage exchangeRateStorage)
+    public TransactionService(TransactionRepository transactionRepository)
     {
         _transactionRepository = transactionRepository ?? throw new ArgumentNullException(nameof(transactionRepository));
-        _exchangeRateStorage = exchangeRateStorage ?? throw new ArgumentNullException(nameof(exchangeRateStorage));
     }
 
     public async Task AddTransactionAsync(TransactionModel transaction, CancellationToken cancellationToken = default)

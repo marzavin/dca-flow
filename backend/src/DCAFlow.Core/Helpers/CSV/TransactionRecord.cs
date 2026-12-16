@@ -10,9 +10,11 @@ public class TransactionRecord
 
     public string Network { get; set; }
 
-    public TransactionType Type { get; set; }
+    public string Type { get; set; }
 
     public double Cost { get; set; }
 
     public double Amount { get; set; }
+
+    public string Tag { get; set; }
 }

@@ -1,6 +1,7 @@
 using DCAFlow.Core.Assets;
 using DCAFlow.Core.Coins;
 using DCAFlow.Core.ExchangeRates;
+using DCAFlow.Core.Import;
 using DCAFlow.Core.Metrics;
 using DCAFlow.Core.Transactions;
 using DCAFlow.Data.Entities;
@@ -53,6 +54,7 @@ builder.Services.AddScoped<TransactionRepository>();
 
 builder.Services.AddSingleton<CoinService>();
 builder.Services.AddScoped<AssetService>();
+builder.Services.AddScoped<ImportService>();
 builder.Services.AddScoped<MetricService>();
 builder.Services.AddScoped<TransactionService>();
 
