@@ -58,6 +58,8 @@ builder.Services.AddScoped<TransactionService>();
 
 builder.Services.AddControllers();
 
+builder.Services.AddOpenApi();
+
 var app = builder.Build();
 
 app.UseDefaultFiles();
@@ -69,6 +71,16 @@ app.UseCors("AllowAll");
 app.UseRouting();
 
 app.MapStaticAssets();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "OpenAPI V1");
+    });
+}
 
 app.MapControllers();
 

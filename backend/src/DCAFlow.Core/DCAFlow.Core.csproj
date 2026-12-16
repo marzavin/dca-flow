@@ -16,4 +16,8 @@
 		<ProjectReference Include="..\DCAFlow.Data\DCAFlow.Data.csproj" />
 	</ItemGroup>
 
+	<ItemGroup>
+	  <Folder Include="Import\Models\" />
+	</ItemGroup>
+
 </Project>

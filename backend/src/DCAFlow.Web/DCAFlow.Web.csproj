@@ -7,13 +7,23 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+	  <None Remove="Data\dcaflow.db" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <Content Include="Data\dcaflow.db">
+	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+	  </Content>
 	  <Content Include="Data\README.md">
 	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 	  </Content>
 	</ItemGroup>
 
 	<ItemGroup>
-	  <PackageReference Include="FluentValidation" Version="12.1.1" />
+	  <PackageReference Include="FluentValidation" Version="12.2.0" />
+	  <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+	  <PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />
+	  <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
 	</ItemGroup>
 
 	<ItemGroup>
