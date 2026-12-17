@@ -1,11 +1,13 @@
 interface AssetModel {
   ticker: string;
-  currentMarketPrice: number;
+  amount: number;
+  marketPrice: number;
   averageBuyPrice: number;
-  totalInvested: number;
+  totalInvestments: number;
   totalHoldings: number;
-  totalReturn: number;
-  holdingsValue: number;
+  profitAndLoss: number;
+  returnOfInvestments: number;
+  share: number;
 }
 
 export default AssetModel;

@@ -1,49 +1,67 @@
-import { PieChart, Pie, Tooltip, ResponsiveContainer } from 'recharts';
+import { Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 
-const COLORS = ['#3b82f6', '#22c55e', '#eab308', '#ef4444', '#a855f7', '#14b8a6'];
+import KeyValueModel from '../types/KeyValueModel';
 
-import FractionModel from '../types/FractionModel';
+const COLORS = ['#3988ff', '#22d8a3', '#8657ff', '#ff9654', '#f05b5b', '#647594'];
 
 interface Props {
-  allocation: FractionModel[];
+  shares: KeyValueModel<string, number>[];
 }
 
-function AllocationChart({ allocation }: Props) {
-  const total = allocation.reduce((sum, item) => sum + item.fraction, 0);
-  const chartModel = allocation.map((item, index) => {
-    return { key: item.ticker, value: item.fraction, fill: COLORS[index % COLORS.length] };
+function AllocationChart({ shares }: Props) {
+  const chartItems = shares.map((item, index) => {
+    return { key: item.key, value: item.value * 100, fill: COLORS[index % COLORS.length] };
   });
 
   return (
-    <div className="chart-container pie-wrapper">
-      <div className="pie-chart">
-        <ResponsiveContainer width="100%" height={300}>
-          <PieChart>
-            <Pie
-              data={chartModel}
-              dataKey="value"
-              nameKey="key"
-              outerRadius={140}
-              innerRadius={70}
-              isAnimationActive={false}
-            />
-            <Tooltip />
-          </PieChart>
-        </ResponsiveContainer>
+    <section className="panel allocation-panel">
+      <div className="panel-heading">
+        <div>
+          <h2>Asset Allocation</h2>
+          <p className="panel-subtitle">The distribution of crypto holdings</p>
+        </div>
       </div>
-      <div className="pie-legend">
-        {chartModel.map((item) => {
-          const percent = ((item.value / total) * 100).toFixed(2);
-          return (
-            <div key={item.key} className="legend-item">
-              <span className="legend-color" style={{ background: item.fill }} />
-              <span className="legend-name">{item.key}</span>
-              <span className="legend-value">{percent}%</span>
+      <div className="allocation-chart">
+        <div className="donut-wrap">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={chartItems}
+                dataKey="value"
+                nameKey="key"
+                innerRadius="65%"
+                outerRadius="91%"
+                stroke="none"
+              ></Pie>
+              <Tooltip
+                formatter={(v) => `${v}%`}
+                contentStyle={{
+                  background: 'var(--tooltip)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 10,
+                  color: 'var(--text)'
+                }}
+              />
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="donut-center">
+            <strong>{chartItems.length}</strong>
+            <span>{chartItems.length === 1 ? 'asset' : 'assets'}</span>
+          </div>
+        </div>
+        <div className="legend">
+          {chartItems.map((item) => (
+            <div className="legend-row" key={item.key}>
+              <span className="legend-name">
+                <i style={{ background: item.fill }} />
+                {item.key}
+              </span>
+              <b>{item.value.toFixed(2)}%</b>
             </div>
-          );
-        })}
+          ))}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 

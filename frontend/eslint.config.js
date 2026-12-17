@@ -43,12 +43,9 @@ export default defineConfig([
           'newlines-between': 'always'
         }
       ],
-
-      // 💡 очень рекомендую добавить сразу
       'import/no-duplicates': 'error',
       'import/newline-after-import': 'warn',
       'import/no-unresolved': 'error'
     }
   }
 ]);
-
