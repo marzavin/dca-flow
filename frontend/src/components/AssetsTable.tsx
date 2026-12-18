@@ -2,42 +2,61 @@ import { formatMoneyFull } from '../helpers/MoneyFormatter';
 import AssetModel from '../types/AssetModel';
 
 interface Props {
-  data: AssetModel[];
+  assets: AssetModel[];
 }
 
-function AssetsTable({ data }: Props) {
+function AssetsTable({ assets }: Props) {
   return (
     <>
-      <table>
-        <thead>
-          <tr>
-            <th>Ticker</th>
-            <th>Market Price</th>
-            <th>Buy Price (AVG)</th>
-            <th>Total Invested</th>
-            <th>ROI</th>
-            <th>Holdings</th>
-            <th>Value</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((item) => {
-            return (
-              <tr key={item.ticker}>
-                <td>{item.ticker}</td>
-                <td>{formatMoneyFull(item.currentMarketPrice)}</td>
-                <td>{formatMoneyFull(item.averageBuyPrice)}</td>
-                <td>{formatMoneyFull(item.totalInvested)}</td>
-                {item.totalReturn > 0 && <td className="positive">+{(item.totalReturn * 100).toFixed(2)}%</td>}
-                {item.totalReturn < 0 && <td className="negative">{(item.totalReturn * 100).toFixed(2)}%</td>}
-                {item.totalReturn === 0 && <td>0.00%</td>}
-                <td>{item.totalHoldings}</td>
-                <td>{formatMoneyFull(item.holdingsValue)}</td>
+      <section className="panel assets-panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Assets</h2>
+            <p className="panel-subtitle">The list of assets in the portfolio</p>
+          </div>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ticker</th>
+                <th>Amount</th>
+                <th>Market Price</th>
+                <th>Buy Price (AVG)</th>
+                <th>Total Investments</th>
+                <th>Total Holdings</th>
+                <th>Profit & Loss</th>
+                <th>ROI</th>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            </thead>
+            <tbody>
+              {assets.map((asset) => {
+                const returnOfInvestmentClass =
+                  asset.returnOfInvestments < 0
+                    ? 'negative-value'
+                    : asset.returnOfInvestments > 0
+                      ? 'positive-value'
+                      : '';
+                const profitAndLossClass =
+                  asset.profitAndLoss < 0 ? 'negative-value' : asset.profitAndLoss > 0 ? 'positive-value' : '';
+                return (
+                  <tr key={asset.ticker}>
+                    <td>{asset.ticker}</td>
+                    <td>{asset.amount}</td>
+                    <td>{formatMoneyFull(asset.marketPrice)}</td>
+                    <td>{formatMoneyFull(asset.averageBuyPrice)}</td>
+                    <td>{formatMoneyFull(asset.totalInvestments)}</td>
+                    <td>{formatMoneyFull(asset.totalHoldings)}</td>
+                    <td className={profitAndLossClass}>{formatMoneyFull(asset.profitAndLoss)}</td>
+                    <td className={returnOfInvestmentClass}>{(asset.returnOfInvestments * 100).toFixed(2)}%</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {assets.length === 0 && <div className="empty-state">Assets are not found.</div>}
+        </div>
+      </section>
     </>
   );
 }

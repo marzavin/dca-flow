@@ -7,12 +7,17 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-	  <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" Version="10.0.8" />
+	  <PackageReference Include="CsvHelper" Version="33.1.0" />
+	  <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" Version="10.0.12" />
+	  <PackageReference Include="SideEffect.Extensions" Version="0.6.0" />
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\DCAFlow.Contracts\DCAFlow.Contracts.csproj" />
 		<ProjectReference Include="..\DCAFlow.Data\DCAFlow.Data.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <Folder Include="Import\Models\" />
 	</ItemGroup>
 
 </Project>

@@ -1,0 +1,44 @@
+body {
+  .panel {
+    .table-wrap {
+      overflow-x: auto;
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        white-space: nowrap;
+
+        thead {
+          tr {
+            th {
+              font-size: 9px;
+              color: var(--muted2);
+              font-weight: 500;
+              padding: 10px 8px;
+              border-bottom: 1px solid var(--border);
+            }
+          }
+        }
+
+        tbody {
+          tr {
+            &:last-child td {
+              border-bottom: 0;
+            }
+
+            &:hover {
+              background: var(--hover);
+            }
+
+            td {
+              font-size: 10px;
+              padding: 12px 8px;
+              border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+            }
+          }
+        }
+      }
+    }
+  }
+}
